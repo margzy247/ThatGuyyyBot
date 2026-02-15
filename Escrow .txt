@@ -1,0 +1,68 @@
+from telegram import Update
+from telegram.ext import Updater, CommandHandler, MessageHandler, Filters, CallbackContext
+
+# ====== SETUP ======
+TOKEN = "8245404255:AAGQ313Jnt_UM656fDwgINPn-_yeqr7JTHk"  # <-- Your new BotFather token
+ADMIN_ID = 6883332500                # <-- Your Telegram numeric ID
+WALLET = "TLb99yPVbhpqi2drDc11dgir4dHbgr6cy4"  # <-- Your USDT TRC20 wallet
+
+user_state = {}
+
+# ====== BOT COMMANDS ======
+def start(update: Update, context: CallbackContext):
+    update.message.reply_text(
+        "Welcome to ThatGuyyy Escrow Bot ✅\n\n"
+        "Send /deal to create a new crypto escrow deal."
+    )
+
+def deal(update: Update, context: CallbackContext):
+    user_state[update.message.chat_id] = "waiting_amount"
+    update.message.reply_text("Enter deal amount in USDT:")
+
+def handle_message(update: Update, context: CallbackContext):
+    chat_id = update.message.chat_id
+
+    if chat_id in user_state:
+        if user_state[chat_id] == "waiting_amount":
+            amount = update.message.text
+            user_state.pop(chat_id)
+
+            # Ask user to send crypto
+            update.message.reply_text(
+                f"Send {amount} USDT to this wallet:\n{WALLET}\n\n"
+                "After sending, reply with your TXID (transaction ID)."
+            )
+
+            # Notify admin
+            context.bot.send_message(
+                ADMIN_ID,
+                f"New escrow deal created!\nUser ID: {chat_id}\nAmount: {amount} USDT"
+            )
+
+        else:
+            update.message.reply_text("Processing...")
+
+# ====== ADMIN RELEASE COMMAND ======
+def release(update: Update, context: CallbackContext):
+    if update.message.chat_id != ADMIN_ID:
+        return
+
+    if len(context.args) == 1:
+        user_id = int(context.args[0])
+        context.bot.send_message(user_id, "✅ Funds released by admin!")
+        update.message.reply_text(f"Released funds to {user_id}")
+
+# ====== RUN BOT ======
+def main():
+    updater = Updater(TOKEN, use_context=True)
+    dp = updater.dispatcher
+
+    dp.add_handler(CommandHandler("start", start))
+    dp.add_handler(CommandHandler("deal", deal))
+    dp.add_handler(CommandHandler("release", release))
+    dp.add_handler(MessageHandler(Filters.text & ~Filters.command, handle_message))
+
+    updater.start_polling()
+    updater.idle()
+
+main()
